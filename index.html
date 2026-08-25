@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delivery Tracking & Redelivery Request</title>
+    <!-- Leaflet CSS for the map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: Arial, sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto;
+            background-color: #f4f6f8;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 500px;
+            background: #ffffff;
+            margin: 0 auto;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .error-banner {
+            background-color: #fdf2f2;
+            border-left: 4px solid #d9534f;
+            color: #a94442;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .error-banner strong {
+            display: block;
+            margin-bottom: 4px;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        label {
+            display: block;
+            font-size: 11px;
+            font-weight: bold;
+            color: #555;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+        }
+        input[type="text"], input[type="tel"] {
+            width: 100%;
+            padding: 12px;
+            background-color: #eef2f5;
+            border: 1px solid #dce2e6;
+            border-radius: 6px;
+            font-size: 15px;
+            box-sizing: border-box;
+            color: #333;
+        }
+        input[readonly] {
+            background-color: #e9ecef;
+            color: #495057;
+        }
+        .submit-btn {
+            background-color: #d93838;
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background-color 0.2s;
+        }
+        .submit-btn:hover {
+            background-color: #c23030;
+        }
+        
+        /* Location Box & Map Styles */
+        .location-box {
+            margin-top: 25px;
+            border: 1px solid #dce2e6;
+            border-radius: 8px;
+            padding: 15px;
+            background: #fafbfc;
+        }
+        .location-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .live-badge {
+            background-color: #28a745;
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        #map {
+            width: 100%;
+            height: 220px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+        .delivery-details {
+            font-size: 13px;
+            color: #555;
+            margin-top: 10px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Error/Status Notification Banner -->
+    <div class="error-banner">
+        <strong>Delivery Status: Unsuccessful</strong>
+        Due to the recipient being unavailable at the specified address, your consignment/letter has been returned to the sorting facility.
+    </div>
+
+    <!-- Tracking Form -->
+    <form id="redeliveryForm" onsubmit="handleRedelivery(event)">
+        <div class="form-group">
+            <label for="tracking">Consignment / Tracking Number</label>
+            <input type="text" id="tracking" value="DLV-IN-9482103" readonly>
+        </div>
+
+        <div class="form-group">
+            <label for="fullname">Recipient Full Name</label>
+            <input type="text" id="fullname" value="Ashish singh bisht">
+        </div>
+
+        <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" value="9560182956">
+        </div>
+
+        <div class="form-group">
+            <label for="address">Verified Delivery Address</label>
+            <input type="text" id="address" value="Cyber City, Phase 2, Gurgaon, Haryana">
+        </div>
+
+        <button type="submit" class="submit-btn">Submit Redelivery Request</button>
+    </form>
+
+    <!-- Delivery Boy Live Location Box in Gurgaon -->
+    <div class="location-box">
+        <div class="location-title">
+            <span>📍 Live Delivery Boy Location (Gurgaon)</span>
+            <span class="live-badge">Live</span>
+        </div>
+        <div id="map"></div>
+        <div class="delivery-details" id="statusText">
+            <strong>Current Hub:</strong> Gurgaon Sorting Facility (Cyber City)<br>
+            <strong>Agent Status:</strong> Out for local delivery dispatch.
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet JS for Map functionality -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Exact coordinates for Gurgaon (DLF Cyber City area)
+    const gurgaonLat = 28.4949;
+    const gurgaonLng = 77.0890;
+
+    // Initialize map centered precisely in Gurgaon
+    var map = L.map('map').setView([gurgaonLat, gurgaonLng], 15);
+
+    // Add map tiles layer
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Add a glowing/pinned marker for the delivery boy in Gurgaon
+    var deliveryMarker = L.marker([gurgaonLat, gurgaonLng]).addTo(map)
+        .bindPopup("<b>Delivery Agent</b><br>Active in Gurgaon Hub")
+        .openPopup();
+
+    // Form submission simulation
+    function handleRedelivery(event) {
+        event.preventDefault();
+        alert("Redelivery request successfully registered with the Gurgaon delivery station!");
+    }
+</script>
+
+</body>
+</html>
